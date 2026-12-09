@@ -14,8 +14,8 @@ import sys
 import time
 
 from . import analyser as camel
-from .checks import check_table, kind_of
-from .letters import in_order
+from .checks import check_table
+from .draft import draft_table
 from .masaq import load_words
 
 
@@ -38,7 +38,7 @@ def main(argv=None):
     c.add_argument("--masaq", required=True)
     c.add_argument("--analyser-db")
     c.add_argument("--out")
-    d = sub.add_parser("draft", help="a first table: content words whose one candidate root passes the letters check")
+    d = sub.add_parser("draft", help="a first table: one root per word, the one every place of the word allows")
     d.add_argument("out")
     d.add_argument("--masaq", required=True)
     d.add_argument("--analyser-db", required=True)
@@ -48,9 +48,7 @@ def main(argv=None):
         words = load_words(a.masaq)
         log("analyse_start")
         cands = camel.candidates(words, camel.load(a.analyser_db))
-        rows = [(loc, next(iter(r))) for loc, r in sorted(cands.items())
-                if kind_of(words[loc]["tags"]) == "content" and len(r) == 1
-                and in_order(next(iter(r)), words[loc]["stem"])]
+        rows = sorted(draft_table(words, cands).items())
         with open(a.out, "w", encoding="utf-8", newline="") as f:
             out = csv.writer(f)
             out.writerow(["chapter", "verse", "word", "root"])

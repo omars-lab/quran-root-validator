@@ -24,7 +24,7 @@ def sha256_of(path):
 
 
 def load_words(path, check_hash=True):
-    """{(chapter, verse, word): {"form", "vowelled", "pieces", "tags", "stem", "core"}}.
+    """{(chapter, verse, word): {"form", "vowelled", "pieces", "tags", "stem", "key", "core"}}.
 
     "stem" is the main stem piece without vowel marks; "core" adds a present-tense person
     prefix, which MASAQ splits off the verb.
@@ -49,6 +49,9 @@ def load_words(path, check_hash=True):
         pick = [s for t, s in stems if t not in FUNCTION_TAGS] or [s for _, s in stems]
         stem = dediac(pick[0]) if pick else ""
         w["stem"] = stem if stem and not PLACEHOLDER.search(stem) else dediac(w["form"]).replace(" ", "")
+        # The word, for "one word, one root": its vowelled stem and its word class. Two
+        # different words can share a spelling without vowels; they never share this.
+        w["key"] = f"{pick[0]}|{w['tags'][0]}" if pick and not PLACEHOLDER.search(pick[0]) else f"{w['vowelled']}|"
         core = "".join(dediac(s) for (ty, t, s) in w["pieces"]
                        if (ty == "Stem" and w["tags"] and t == w["tags"][0])
                        or (ty == "Prefix" and (t.startswith("IV") or t in ("IMPERF_PREF", "CV_PREF"))))

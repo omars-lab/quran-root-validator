@@ -24,7 +24,8 @@ The report lists counts and word positions (chapter, verse, word), never the wor
 
 ## What it reads
 
-Neither file is in this repository. You fetch both, and the tool checks each file's hash.
+Neither file is in this repository. You fetch both into `data/` (git ignores it), and the tool
+checks each file's hash.
 
 | Source | Licence | Where | SHA-256 |
 |---|---|---|---|
@@ -33,21 +34,33 @@ Neither file is in this repository. You fetch both, and the tool checks each fil
 
 Do not use camel_tools' own downloadable databases: the standard ones are GPL v2.
 
+**MASAQ in a browser.** Mendeley answers a script with a bot check page instead of the file, so
+open https://data.mendeley.com/datasets/9yvrzxktmr/5 in a browser, download `MASAQ.csv`, and move
+it to `data/MASAQ.csv`. A wrong file stops the tool with `ev=masaq_hash_mismatch`.
+
 Credit: MASAQ, by Sawalha and others; Camel Morph, by the CAMeL Lab at New York University Abu
 Dhabi.
 
 ## Set up and run
 
 ```
-uv sync --group dev
-uv pip install --no-deps camel-tools==1.6.0          # only for the analyser checks
-uv pip install cachetools six pyrsistent requests tqdm muddler emoji
-make test                                            # made-up words only
+make setup      # the repo's environment, plus the analyser library without its heavy extras
+make test       # made-up words only
+make draft      # a first table: one root per word, the one every place of the word allows
+make report     # every check on out/draft.csv, written to out/report.json
+```
 
-# a first table: content words whose single candidate root passes the letters check
-uv run python -m rootcheck draft out/draft.csv --masaq data/MASAQ.csv --analyser-db data/camel_morph_msa_v1.0.db
-# every check on a table (chapter,verse,word,root; words with no root are left out)
-uv run python -m rootcheck check out/draft.csv --masaq data/MASAQ.csv --analyser-db data/camel_morph_msa_v1.0.db --out out/report.json
+The analyser library is installed by hand into `.venv` (its full install pulls in machine
+learning packages it does not need here). `make setup` names `.venv` on purpose: without it,
+`uv pip` installs into whatever Python is active on the machine, and the tool then stops with
+"No module named 'camel_tools'".
+
+A word, for "one word, one root", is its vowelled stem and its word class. Two different words
+can share a spelling without vowels; they never share both.
+
+```
+# the same by hand, on any table (chapter,verse,word,root; words with no root are left out)
+uv run python -m rootcheck check TABLE.csv --masaq data/MASAQ.csv --analyser-db data/camel_morph_msa_v1.0.db --out out/report.json
 ```
 
 `data/` and `out/` are ignored by git: both hold scripture.

@@ -23,3 +23,21 @@ test: ## Run the tests (made-up words only)
 	@uv run --quiet --group dev pytest -q
 
 .PHONY: test
+
+ANALYSER_DEPS := cachetools six pyrsistent requests tqdm muddler emoji
+RUN := uv run --quiet python -m rootcheck
+DATA := --masaq data/MASAQ.csv --analyser-db data/camel_morph_msa_v1.0.db
+
+setup: ## The repo's environment, plus the analyser library (camel-tools without its heavy extras)
+	@uv sync --quiet --group dev
+	@uv pip install --quiet --python .venv/bin/python --no-deps camel-tools==1.6.0
+	@uv pip install --quiet --python .venv/bin/python $(ANALYSER_DEPS)
+
+draft: ## A first table in out/draft.csv: one root per word, the one every place of the word allows
+	@mkdir -p out
+	@$(RUN) draft out/draft.csv $(DATA)
+
+report: ## Every check on out/draft.csv; counts on screen, flagged places in out/report.json
+	@$(RUN) check out/draft.csv $(DATA) --out out/report.json
+
+.PHONY: setup draft report

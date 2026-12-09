@@ -27,7 +27,7 @@ CHECKS = [
     "place_exists",             # the table's location is a word the open grammar has
     "root_is_well_formed",      # two to five Arabic letters joined by dots
     "letters_in_order",         # the root's letters are in the stem, in order
-    "same_stem_same_root",      # one stem spelling, one root, everywhere it occurs
+    "same_stem_same_root",      # one word (vowelled stem, word class), one root, everywhere it occurs
     "particle_has_no_root",     # particles and pronouns carry no root
     "content_word_has_a_root",  # verbs, nouns and adjectives carry one
     "analyser_agrees",          # the root is one of the open analyser's candidates for the word
@@ -71,8 +71,9 @@ def check_table(table, words, candidates=None, known_roots=None):
         root = norm_root(root)
         if not in_order(root, w["stem"]):
             flags["letters_in_order"].append(loc)
-        roots_by_stem[w["stem"]].add(root)
-        places_by_stem[w["stem"]].append(loc)
+        word = w.get("key") or w["stem"]  # one word: vowelled stem and word class
+        roots_by_stem[word].add(root)
+        places_by_stem[word].append(loc)
         if candidates is not None and root not in {norm_root(r) for r in candidates.get(loc, ())}:
             flags["analyser_agrees"].append(loc)
         if known is not None and root not in known:
