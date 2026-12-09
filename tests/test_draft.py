@@ -61,3 +61,16 @@ def test_the_draft_says_how_each_root_was_reached():
     how = {}
     draft_table(words, cands, how=how)
     assert how == {(1, 1, 1): "only_offer", (2, 2, 2): "narrowed_by_other_places", (3, 3, 3): "no_offer_here"}
+
+
+def test_the_review_sheet_lists_each_undecided_word_once_with_its_places_and_candidates():
+    from rootcheck.draft import review_rows
+    words = {(1, 1, 1): place(f"{K}{T}{B}", "w1"), (2, 2, 2): place(f"{K}{T}{B}", "w1"),
+             (3, 3, 3): place(f"{Q}{Z}{B}", "w2"), (4, 4, 4): place(f"{Q}{Z}{B}", "w3")}
+    cands = {(1, 1, 1): {ROOT_KTB, ROOT_QZB}, (2, 2, 2): {ROOT_KTB, ROOT_QZB}, (3, 3, 3): {ROOT_QZB}, (4, 4, 4): set()}
+    table = draft_table(words, cands)
+    rows = review_rows(words, cands, table)
+    assert rows == [
+        {"word": 1, "places": "1:1:1 2:2:2", "count": 2, "candidates": " ".join(sorted([ROOT_KTB, ROOT_QZB])), "why": "several"},
+        {"word": 2, "places": "4:4:4", "count": 1, "candidates": "", "why": "none"},
+    ]

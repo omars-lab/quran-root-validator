@@ -48,6 +48,8 @@ make setup      # the repo's environment, plus the analyser library without its 
 make test       # made-up words only
 make draft      # a first table: one root per word, the one every place of the word allows
 make report     # every check on out/draft.csv, written to out/report.json
+make review     # the person's work list, out/review.csv: one row per word left without a root,
+                # its places by position only, its candidate roots and why; fill in the root column
 ```
 
 The analyser library is installed by hand into `.venv` (its full install pulls in machine

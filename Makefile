@@ -40,4 +40,7 @@ draft: ## A first table in out/draft.csv: one root per word, the one every place
 report: ## Every check on out/draft.csv; counts on screen, flagged places in out/report.json
 	@$(RUN) check out/draft.csv $(DATA) --out out/report.json
 
-.PHONY: setup draft report
+review: ## The person's work list in out/review.csv: each word left without a root, its places by position and its candidates; fill the root column
+	@$(RUN) review out/review.csv --table out/draft.csv $(DATA)
+
+.PHONY: setup draft report review

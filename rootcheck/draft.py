@@ -36,3 +36,25 @@ def draft_table(words, candidates, how=None):
                     n = len(candidates.get(loc) or ())
                     how[loc] = "only_offer" if n == 1 else "narrowed_by_other_places" if n else "no_offer_here"
     return table
+
+
+def review_rows(words, candidates, table):
+    """The person's work list: one row per content word the draft left without a root, most
+    places first. Places are positions only (chapter:verse:word), never the word itself, so the
+    sheet carries no text; the person reads the word in their own copy. `why` is "several"
+    (every place allows more than one root), "none" (no place is offered one), "disagree"
+    (the places share no root) or "letters" (the one shared root is not in the word)."""
+    places = defaultdict(list)
+    for loc, w in words.items():
+        if kind_of(w["tags"]) == "content" and loc not in table:
+            places[w.get("key") or w["stem"]].append(loc)
+    groups = sorted((sorted(locs) for locs in places.values()), key=lambda locs: (-len(locs), locs[0]))
+    rows = []
+    for n, locs in enumerate(groups, 1):
+        offered = [set(candidates[loc]) for loc in locs if candidates.get(loc)]
+        union = set().union(*offered) if offered else set()
+        shared = set.intersection(*offered) if offered else set()
+        why = "none" if not offered else "disagree" if not shared else "several" if len(shared) > 1 else "letters"
+        rows.append({"word": n, "places": " ".join(":".join(map(str, l)) for l in locs), "count": len(locs),
+                     "candidates": " ".join(sorted(union)), "why": why})
+    return rows
