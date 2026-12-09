@@ -1,0 +1,83 @@
+"""quran-root-validator: check a root table against the open grammar of the Qur'an.
+
+  python -m rootcheck draft OUT.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db
+  python -m rootcheck check TABLE.csv --masaq MASAQ.csv [--analyser-db camel_morph_msa_v1.0.db] [--out report.json]
+
+TABLE.csv has a header and one row per word that has a root: chapter,verse,word,root
+(root = Arabic letters joined by dots). Words with no root are left out.
+The report lists counts and flagged locations only, never words.
+"""
+import argparse
+import csv
+import json
+import sys
+import time
+
+from . import analyser as camel
+from .checks import check_table, kind_of
+from .letters import in_order
+from .masaq import load_words
+
+
+def log(ev, **kv):
+    print(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), f"ev={ev}",
+          *(f"{k}={v}" for k, v in kv.items()), file=sys.stderr)
+
+
+def read_table(path):
+    with open(path, encoding="utf-8") as f:
+        return {(int(r["chapter"]), int(r["verse"]), int(r["word"])): r["root"].strip()
+                for r in csv.DictReader(f) if r["root"].strip()}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="rootcheck", description=__doc__.splitlines()[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="run every check on a root table")
+    c.add_argument("table")
+    c.add_argument("--masaq", required=True)
+    c.add_argument("--analyser-db")
+    c.add_argument("--out")
+    d = sub.add_parser("draft", help="a first table: content words whose one candidate root passes the letters check")
+    d.add_argument("out")
+    d.add_argument("--masaq", required=True)
+    d.add_argument("--analyser-db", required=True)
+    a = p.parse_args(argv)
+
+    if a.cmd == "draft":
+        words = load_words(a.masaq)
+        log("analyse_start")
+        cands = camel.candidates(words, camel.load(a.analyser_db))
+        rows = [(loc, next(iter(r))) for loc, r in sorted(cands.items())
+                if kind_of(words[loc]["tags"]) == "content" and len(r) == 1
+                and in_order(next(iter(r)), words[loc]["stem"])]
+        with open(a.out, "w", encoding="utf-8", newline="") as f:
+            out = csv.writer(f)
+            out.writerow(["chapter", "verse", "word", "root"])
+            out.writerows([*loc, root] for loc, root in rows)
+        log("draft_done", rows=len(rows), path=a.out)
+        return 0
+
+
+    log("read_start", what="masaq")
+    words = load_words(a.masaq)
+    table = read_table(a.table)
+    log("read_done", words=len(words), table_rows=len(table))
+    cands = known = None
+    if a.analyser_db:
+        log("analyse_start")
+        cands = camel.candidates(words, camel.load(a.analyser_db))
+        known = set().union(*cands.values())
+        log("analyse_done", known_roots=len(known))
+    report = check_table(table, words, candidates=cands, known_roots=known)
+    text = json.dumps(report, ensure_ascii=False, indent=1)
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text)
+    print(json.dumps(report["counts"], ensure_ascii=False, indent=1))
+    log("check_done", flagged=sum(report["counts"]["flagged_by_check"].values()), not_run=",".join(report["not_run"]) or "none")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
