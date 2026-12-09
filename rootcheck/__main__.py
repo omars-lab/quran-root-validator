@@ -48,7 +48,16 @@ def main(argv=None):
         words = load_words(a.masaq)
         log("analyse_start")
         cands = camel.candidates(words, camel.load(a.analyser_db))
-        rows = sorted(draft_table(words, cands).items())
+        how = {}
+        rows = sorted(draft_table(words, cands, how=how).items())
+        by_how = {}
+        for reason in how.values():
+            by_how[reason] = by_how.get(reason, 0) + 1
+        spellings = {}
+        for loc, root in rows:
+            spellings.setdefault(words[loc]["stem"], set()).add(root)
+        log("draft_how", **by_how,
+            spellings_without_vowels_with_two_roots=sum(len(r) > 1 for r in spellings.values()))
         with open(a.out, "w", encoding="utf-8", newline="") as f:
             out = csv.writer(f)
             out.writerow(["chapter", "verse", "word", "root"])

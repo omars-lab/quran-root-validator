@@ -11,9 +11,11 @@ from .checks import kind_of
 from .letters import in_order
 
 
-def draft_table(words, candidates):
+def draft_table(words, candidates, how=None):
     """words: {location: {"stem", "key", "tags"}}; candidates: {location: set of roots}.
-    Returns {location: root}."""
+    Returns {location: root}. If `how` is a dict, it gets each drafted place's reason:
+    "only_offer" (the analyser offered this root alone here), "narrowed_by_other_places"
+    (several here, one shared by every place of the word) or "no_offer_here"."""
     places = defaultdict(list)
     for loc, w in words.items():
         if kind_of(w["tags"]) == "content":
@@ -30,4 +32,7 @@ def draft_table(words, candidates):
         if all(in_order(root, words[loc]["stem"]) for loc in locs):
             for loc in locs:
                 table[loc] = root
+                if how is not None:
+                    n = len(candidates.get(loc) or ())
+                    how[loc] = "only_offer" if n == 1 else "narrowed_by_other_places" if n else "no_offer_here"
     return table

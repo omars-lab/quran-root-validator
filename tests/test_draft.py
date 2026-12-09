@@ -53,3 +53,11 @@ def test_one_word_given_two_roots_is_still_flagged():
     words = {(1, 1, 1): place(f"{K}{T}{B}", "w1"), (2, 2, 2): place(f"{K}{T}{B}", "w1")}
     table = {(1, 1, 1): ROOT_KTB, (2, 2, 2): ROOT_QZB}
     assert sorted(check_table(table, words)["flags"]["same_stem_same_root"]) == [[1, 1, 1], [2, 2, 2]]
+
+
+def test_the_draft_says_how_each_root_was_reached():
+    words = {(1, 1, 1): place(f"{K}{T}{B}", "w1"), (2, 2, 2): place(f"{K}{T}{B}", "w1"), (3, 3, 3): place(f"{K}{T}{B}", "w1")}
+    cands = {(1, 1, 1): {ROOT_KTB}, (2, 2, 2): {ROOT_KTB, ROOT_QZB}, (3, 3, 3): set()}
+    how = {}
+    draft_table(words, cands, how=how)
+    assert how == {(1, 1, 1): "only_offer", (2, 2, 2): "narrowed_by_other_places", (3, 3, 3): "no_offer_here"}
