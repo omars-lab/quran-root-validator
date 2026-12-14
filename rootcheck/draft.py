@@ -38,15 +38,17 @@ def draft_table(words, candidates, how=None):
     return table
 
 
-def review_rows(words, candidates, table):
+def review_rows(words, candidates, table, answered=None):
     """The person's work list: one row per content word the draft left without a root, most
     places first. Places are positions only (chapter:verse:word), never the word itself, so the
     sheet carries no text; the person reads the word in their own copy. `why` is "several"
     (every place allows more than one root), "none" (no place is offered one), "disagree"
-    (the places share no root) or "letters" (the one shared root is not in the word)."""
+    (the places share no root) or "letters" (the one shared root is not in the word).
+    `answered` holds the person's answers by place; an answered place is not asked again."""
+    answered = answered or {}
     places = defaultdict(list)
     for loc, w in words.items():
-        if kind_of(w["tags"]) == "content" and loc not in table:
+        if kind_of(w["tags"]) == "content" and loc not in table and loc not in answered:
             places[w.get("key") or w["stem"]].append(loc)
     groups = sorted((sorted(locs) for locs in places.values()), key=lambda locs: (-len(locs), locs[0]))
     rows = []
