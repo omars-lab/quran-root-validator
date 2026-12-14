@@ -2,6 +2,7 @@
 
   python -m rootcheck draft OUT.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db
   python -m rootcheck review OUT.csv --table TABLE.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db
+  python -m rootcheck sample OUT.csv --table DRAFT.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db [--n 60] [--seed 1]
   python -m rootcheck table OUT.csv --draft DRAFT.csv --answers ANSWERS.csv
   python -m rootcheck hub --review REVIEW.csv --answers ANSWERS.csv [--links LINKS.json] [--port 4180]
   python -m rootcheck check TABLE.csv --masaq MASAQ.csv [--analyser-db camel_morph_msa_v1.0.db] [--out report.json]
@@ -19,7 +20,7 @@ import time
 from . import analyser as camel
 from .checks import check_table
 from .answers import apply_answers, read_answers
-from .draft import draft_table, review_rows
+from .draft import draft_table, review_rows, sample_rows
 from .masaq import load_words
 
 
@@ -59,6 +60,13 @@ def main(argv=None):
     r.add_argument("--masaq", required=True)
     r.add_argument("--analyser-db", required=True)
     r.add_argument("--answers", help="the person's answers so far; answered places leave the sheet")
+    s = sub.add_parser("sample", help="a short list to check the draft blind: two-root spellings and some narrowed words")
+    s.add_argument("out")
+    s.add_argument("--table", required=True)
+    s.add_argument("--masaq", required=True)
+    s.add_argument("--analyser-db", required=True)
+    s.add_argument("--n", type=int, default=60)
+    s.add_argument("--seed", type=int, default=1)
     t = sub.add_parser("table", help="the draft with the person's answers written in")
     t.add_argument("out")
     t.add_argument("--draft", required=True)
@@ -80,6 +88,18 @@ def main(argv=None):
         rows = sorted(apply_answers(read_table(a.draft), answers).items())
         write_table(a.out, rows)
         log("table_done", rows=len(rows), answered_places=len(answers), path=a.out)
+        return 0
+
+    if a.cmd == "sample":
+        words = load_words(a.masaq)
+        cands = camel.candidates(words, camel.load(a.analyser_db))
+        rows = sample_rows(words, cands, read_table(a.table), n=a.n, seed=a.seed)
+        with open(a.out, "w", encoding="utf-8", newline="") as f:
+            out = csv.DictWriter(f, fieldnames=["word", "places", "count", "candidates", "why", "drafted"])
+            out.writeheader()
+            out.writerows(rows)
+        log("sample_done", words=len(rows), spelling=sum(r["why"] == "spelling" for r in rows),
+            narrowed=sum(r["why"] == "narrowed" for r in rows), seed=a.seed, path=a.out)
         return 0
 
     if a.cmd == "review":

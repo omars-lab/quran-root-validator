@@ -66,3 +66,27 @@ def test_a_place_not_on_the_sheet_is_refused(hub):
         post(base + "/answer", {"places": ["9:9:9"], "root": ROOT_KTB})
     assert e.value.code == 400
     assert read_answers(answers) == {}
+
+
+def test_a_sample_sheet_carries_the_drafts_root_for_after_the_answer(tmp_path):
+    sample = tmp_path / "sample.csv"
+    with open(sample, "w", encoding="utf-8", newline="") as f:
+        out = csv.DictWriter(f, fieldnames=["word", "places", "count", "candidates", "why", "drafted"])
+        out.writeheader()
+        out.writerow({"word": 1, "places": "3:3:3", "count": 1, "candidates": ROOT_KTB, "why": "narrowed", "drafted": ROOT_KTB})
+    server = make_server(sample, tmp_path / "answers.csv", None, port=0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        row = json.loads(urllib.request.urlopen(base + "/data").read())["rows"][0]
+        assert row["drafted"] == ROOT_KTB and row["why"] == "narrowed"
+        page = urllib.request.urlopen(base + "/").read().decode()
+        assert "narrowed:" in page and "spelling:" in page
+    finally:
+        server.shutdown()
+
+
+def test_the_drafts_pick_is_told_in_the_saved_message_shown_above_the_next_word():
+    from rootcheck.hub import PAGE
+    assert PAGE.index('id="msg"') < PAGE.index('id="card"')
+    assert "root === r.drafted" in PAGE.split("async function answer")[1]

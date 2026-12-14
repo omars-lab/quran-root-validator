@@ -46,7 +46,10 @@ report: table ## Every check on out/table.csv; counts on screen, flagged places 
 review: ## The work list in out/review.csv: each word still without a root and not yet answered, its places by position and its candidates
 	@$(RUN) review out/review.csv --table out/draft.csv --answers out/answers.csv $(DATA)
 
-hub: ## Go through out/review.csv on a page at http://127.0.0.1:4180/, each answer saved to out/answers.csv (LINKS=<json> adds reader links)
-	@$(RUN) hub --review out/review.csv --answers out/answers.csv $(if $(LINKS),--links $(LINKS))
+sample: ## A short list in out/sample.csv to check the draft blind: every spelling with two roots, and 60 words it narrowed (SEED=1)
+	@$(RUN) sample out/sample.csv --table out/draft.csv --seed $(or $(SEED),1) $(DATA)
 
-.PHONY: setup draft table report review hub
+hub: ## Go through out/review.csv (or SHEET=out/sample.csv) on a page at http://127.0.0.1:4180/, each answer saved to out/answers.csv (LINKS=<json> adds reader links, PORT= another port)
+	@$(RUN) hub --review $(or $(SHEET),out/review.csv) --answers out/answers.csv $(if $(LINKS),--links $(LINKS)) --port $(or $(PORT),4180)
+
+.PHONY: setup draft table report review sample hub
