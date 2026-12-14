@@ -74,3 +74,36 @@ def test_the_review_sheet_lists_each_undecided_word_once_with_its_places_and_can
         {"word": 1, "places": "1:1:1 2:2:2", "count": 2, "candidates": " ".join(sorted([ROOT_KTB, ROOT_QZB])), "why": "several"},
         {"word": 2, "places": "4:4:4", "count": 1, "candidates": "", "why": "none"},
     ]
+
+
+def test_the_sample_takes_every_spelling_with_two_roots_and_some_narrowed_words():
+    from rootcheck.draft import sample_rows
+    words = {(1, 1, 1): place(f"{K}{T}{B}", "w1"), (1, 1, 2): place(f"{K}{T}{B}", "w1"),
+             (2, 2, 1): place(f"{K}{T}{B}", "w2"),
+             (3, 3, 1): place(f"{Q}{Z}{B}", "w3"), (3, 3, 2): place(f"{Q}{Z}{B}", "w3"),
+             (4, 4, 1): place(f"{M}{W}{T}", "w4")}
+    cands = {(1, 1, 1): {ROOT_KTB}, (1, 1, 2): {ROOT_KTB}, (2, 2, 1): {ROOT_QZB},
+             (3, 3, 1): {ROOT_QZB, ROOT_KTB}, (3, 3, 2): {ROOT_QZB}, (4, 4, 1): {f"{M}.{W}.{T}"}}
+    table = {(1, 1, 1): ROOT_KTB, (1, 1, 2): ROOT_KTB, (2, 2, 1): ROOT_QZB,
+             (3, 3, 1): ROOT_QZB, (3, 3, 2): ROOT_QZB, (4, 4, 1): f"{M}.{W}.{T}"}
+    rows = sample_rows(words, cands, table, n=5, seed=1)
+    by_places = {r["places"]: r for r in rows}
+    # the spelling shared by w1 and w2 carries two roots: both words are asked
+    assert by_places["1:1:1 1:1:2"]["why"] == "spelling" and by_places["2:2:1"]["why"] == "spelling"
+    # w3 was narrowed (several offered at one place); w4 had one offer everywhere, so it is not sampled
+    assert by_places["3:3:1 3:3:2"]["why"] == "narrowed"
+    assert by_places["3:3:1 3:3:2"]["candidates"] == f"{ROOT_QZB} {ROOT_KTB}"
+    assert by_places["3:3:1 3:3:2"]["drafted"] == ROOT_QZB
+    assert "4:4:1" not in by_places
+    assert [r["word"] for r in rows] == [1, 2, 3]
+
+
+def test_the_sample_is_the_same_each_run_and_no_bigger_than_asked():
+    from rootcheck.draft import sample_rows
+    words, cands, table = {}, {}, {}
+    for i in range(1, 21):
+        words[(i, 1, 1)] = place(f"{Q}{Z}{B}", f"w{i}")
+        cands[(i, 1, 1)] = {ROOT_QZB, ROOT_KTB}
+        table[(i, 1, 1)] = ROOT_QZB
+    one = sample_rows(words, cands, table, n=5, seed=7)
+    assert len(one) == 5 and one == sample_rows(words, cands, table, n=5, seed=7)

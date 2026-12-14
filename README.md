@@ -62,6 +62,15 @@ word whose places are two different words can take two roots. Answers are kept p
 what is answered. `LINKS=<file>` adds a link per place, from a JSON file mapping each place
 (`chapter:verse:word`) to the address of a reader that marks the word there.
 
+**Checking the draft.** The draft settles most words with no person. `make sample` writes
+`out/sample.csv`: every word whose spelling without vowels got two roots, and 60 words (the same
+60 each run; `SEED=` picks others) that the draft narrowed from several offered roots. `make hub
+SHEET=out/sample.csv PORT=4181` goes through it the same way, blind: the draft's root shows only
+after you answer, and the page counts how many of your answers differ from it. Answers go in the
+same `out/answers.csv` and win over the draft in `make table`. If none of the 60 differ, the
+narrowed words are likely right (with 60 checked, an error rate above about 5% would most likely
+have shown up); if several differ, the rule that narrows them needs another look.
+
 The analyser library is installed by hand into `.venv` (its full install pulls in machine
 learning packages it does not need here). `make setup` names `.venv` on purpose: without it,
 `uv pip` installs into whatever Python is active on the machine, and the tool then stops with

@@ -23,7 +23,8 @@ def log(ev, **kv):
 def read_rows(path):
     with open(path, encoding="utf-8") as f:
         return [{"word": int(r["word"]), "places": r["places"].split(), "count": int(r["count"]),
-                 "candidates": r["candidates"].split(), "why": r["why"]} for r in csv.DictReader(f)]
+                 "candidates": r["candidates"].split(), "why": r["why"], "drafted": (r.get("drafted") or "").strip()}
+                for r in csv.DictReader(f)]
 
 
 def make_server(review, answers, links=None, port=4180):
@@ -99,16 +100,19 @@ PAGE = r"""<!DOCTYPE html>
 <div class="bar"><progress id="prog"></progress><span id="count"></span>
  <label>Show <select id="filter"><option value="open">words still open</option><option value="all">every word</option>
  <option value="several">several roots offered</option><option value="none">no root offered</option>
- <option value="disagree">places disagree</option><option value="letters">root not in the word</option></select></label></div>
+ <option value="disagree">places disagree</option><option value="letters">root not in the word</option>
+ <option value="narrowed">sample: narrowed by its places</option><option value="spelling">sample: spelling with two roots</option></select></label></div>
 <p class="note">Open a place, read the word, decide its root from your own knowledge. The reader's "same root" panel
 shows today's roots, so do not copy from it. Every answer is saved the moment you give it.
 Keys: 1&ndash;9 pick a root, n next word, p previous word.</p>
-<div id="card" class="card"></div><p id="msg"></p>
+<p id="msg"></p><div id="card" class="card"></div>
 <script>
 const WHY = {several: "The analyser offers more than one root at every place. Pick the right one.",
   none: "The analyser offers no root. Type it, or say the word has none.",
   disagree: "Its places share no root, so it may be two different words. Untick places to answer a group of them on its own.",
-  letters: "The one root offered is not spelled in the word. Check it before you accept it."};
+  letters: "The one root offered is not spelled in the word. Check it before you accept it.",
+  narrowed: "A check of the draft. It chose this root without a person. Decide it yourself; the draft's pick shows after you answer.",
+  spelling: "A check of the draft. Another word spelled the same way got a different root. Decide this one yourself; the draft's pick shows after you answer."};
 let D, list = [], at = 0;
 const $ = id => document.getElementById(id);
 const answered = r => r.places.every(p => D.answers[p]);
@@ -120,7 +124,10 @@ function refilter(keep) {
 function draw() {
   const done = D.rows.filter(answered).length;
   $("prog").max = D.rows.length; $("prog").value = done;
-  $("count").textContent = `${done} of ${D.rows.length} words answered · ${list.length} shown`;
+  const checked = D.rows.filter(r => r.drafted && answered(r));
+  const differ = checked.filter(r => r.places.some(p => D.answers[p] !== r.drafted)).length;
+  $("count").textContent = `${done} of ${D.rows.length} words answered · ${list.length} shown`
+    + (D.rows.some(r => r.drafted) ? ` · ${differ} of ${checked.length} checked differ from the draft` : "");
   const r = list[at], c = $("card");
   if (!r) { c.innerHTML = '<p class="done">Nothing left in this view.</p>'; return; }
   const seen = JSON.parse(localStorage.getItem("seen") || "{}");
@@ -129,6 +136,7 @@ function draw() {
   const cur = new Set(r.places.map(p => D.answers[p]).filter(Boolean));
   c.innerHTML = `<b>Word ${at + 1} of ${list.length}</b> (sheet row ${r.word}) · ${r.count} place${r.count > 1 ? "s" : ""}
     <p class="why">${WHY[r.why] || ""}</p>
+    ${r.drafted && answered(r) ? `<p class="${r.places.every(p => D.answers[p] === r.drafted) ? "done" : "err"}">The draft had <bdi dir="rtl">${r.drafted}</bdi>${r.places.every(p => D.answers[p] === r.drafted) ? ": the same as yours." : ": not what you gave. Your answer is the one kept."}</p>` : ""}
     <div class="links">${links.slice(0, 12).join("")}${r.places.length > 12
       ? ` <a href="#" id="more">show all ${r.places.length}</a><span id="rest" hidden>${links.slice(12).join("")}</span>` : ""}</div>
     <details class="places"><summary>Answer only some places</summary>${r.places.map(p =>
@@ -152,7 +160,10 @@ async function answer(root) {
   const res = await fetch("/answer", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({places, root})});
   if (!res.ok) { $("msg").innerHTML = `<span class="err">Not saved: ${(await res.json()).error}</span>`; return; }
   places.forEach(p => D.answers[p] = root);
-  $("msg").innerHTML = `<span class="done">Saved for ${places.length} place${places.length > 1 ? "s" : ""}.</span>`;
+  const same = root === r.drafted;
+  $("msg").innerHTML = `<span class="done">Saved for ${places.length} place${places.length > 1 ? "s" : ""}.</span>`
+    + (r.drafted ? ` <span class="${same ? "done" : "err"}">The draft had <bdi dir="rtl">${r.drafted}</bdi>${same
+      ? ": the same as yours." : ": not what you gave. Your answer is the one kept."}</span>` : "");
   if ($("filter").value === "open") refilter(true); else draw();
 }
 document.addEventListener("keydown", e => {
