@@ -2,6 +2,8 @@
 
   python -m rootcheck draft OUT.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db
   python -m rootcheck review OUT.csv --table TABLE.csv --masaq MASAQ.csv --analyser-db camel_morph_msa_v1.0.db
+  python -m rootcheck table OUT.csv --draft DRAFT.csv --answers ANSWERS.csv
+  python -m rootcheck hub --review REVIEW.csv --answers ANSWERS.csv [--links LINKS.json] [--port 4180]
   python -m rootcheck check TABLE.csv --masaq MASAQ.csv [--analyser-db camel_morph_msa_v1.0.db] [--out report.json]
 
 TABLE.csv has a header and one row per word that has a root: chapter,verse,word,root
@@ -16,6 +18,7 @@ import time
 
 from . import analyser as camel
 from .checks import check_table
+from .answers import apply_answers, read_answers
 from .draft import draft_table, review_rows
 from .masaq import load_words
 
@@ -29,6 +32,13 @@ def read_table(path):
     with open(path, encoding="utf-8") as f:
         return {(int(r["chapter"]), int(r["verse"]), int(r["word"])): r["root"].strip()
                 for r in csv.DictReader(f) if r["root"].strip()}
+
+
+def write_table(path, rows):
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        out = csv.writer(f)
+        out.writerow(["chapter", "verse", "word", "root"])
+        out.writerows([*loc, root] for loc, root in rows)
 
 
 def main(argv=None):
@@ -48,12 +58,35 @@ def main(argv=None):
     r.add_argument("--table", required=True)
     r.add_argument("--masaq", required=True)
     r.add_argument("--analyser-db", required=True)
+    r.add_argument("--answers", help="the person's answers so far; answered places leave the sheet")
+    t = sub.add_parser("table", help="the draft with the person's answers written in")
+    t.add_argument("out")
+    t.add_argument("--draft", required=True)
+    t.add_argument("--answers", required=True)
+    h = sub.add_parser("hub", help="a page on this computer to go through the review sheet, saving each answer")
+    h.add_argument("--review", required=True)
+    h.add_argument("--answers", required=True)
+    h.add_argument("--links", help="JSON: place -> address of a reader that marks the word there")
+    h.add_argument("--port", type=int, default=4180)
     a = p.parse_args(argv)
+
+    if a.cmd == "hub":
+        from .hub import serve
+        serve(a.review, a.answers, a.links, a.port)
+        return 0
+
+    if a.cmd == "table":
+        answers = read_answers(a.answers)
+        rows = sorted(apply_answers(read_table(a.draft), answers).items())
+        write_table(a.out, rows)
+        log("table_done", rows=len(rows), answered_places=len(answers), path=a.out)
+        return 0
 
     if a.cmd == "review":
         words = load_words(a.masaq)
         cands = camel.candidates(words, camel.load(a.analyser_db))
-        rows = review_rows(words, cands, read_table(a.table))
+        rows = review_rows(words, cands, read_table(a.table),
+                           answered=read_answers(a.answers) if a.answers else None)
         with open(a.out, "w", encoding="utf-8", newline="") as f:
             out = csv.DictWriter(f, fieldnames=["word", "places", "count", "candidates", "why", "root"])
             out.writeheader()
@@ -78,10 +111,7 @@ def main(argv=None):
             spellings.setdefault(words[loc]["stem"], set()).add(root)
         log("draft_how", **by_how,
             spellings_without_vowels_with_two_roots=sum(len(r) > 1 for r in spellings.values()))
-        with open(a.out, "w", encoding="utf-8", newline="") as f:
-            out = csv.writer(f)
-            out.writerow(["chapter", "verse", "word", "root"])
-            out.writerows([*loc, root] for loc, root in rows)
+        write_table(a.out, rows)
         log("draft_done", rows=len(rows), path=a.out)
         return 0
 

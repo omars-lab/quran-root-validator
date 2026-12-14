@@ -22,5 +22,7 @@ README says what it checks and reads.
 - `rootcheck/checks.py`: the checks over a table.
 - `rootcheck/masaq.py`: reads the open grammar.
 - `rootcheck/analyser.py`: candidate roots from the open analyser.
-- `rootcheck/__main__.py`: the `draft` and `check` commands.
+- `rootcheck/answers.py`: the person's answers, kept per place, folded into the table.
+- `rootcheck/hub.py`: the page for going through the review sheet (`make hub`), on 127.0.0.1 only.
+- `rootcheck/__main__.py`: the `draft`, `review`, `table`, `hub` and `check` commands.
 - `make test`; `make pre-commit` scans for secrets, and `make pre-push` runs the tests.

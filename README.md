@@ -47,10 +47,20 @@ Dhabi.
 make setup      # the repo's environment, plus the analyser library without its heavy extras
 make test       # made-up words only
 make draft      # a first table: one root per word, the one every place of the word allows
-make report     # every check on out/draft.csv, written to out/report.json
-make review     # the person's work list, out/review.csv: one row per word left without a root,
-                # its places by position only, its candidate roots and why; fill in the root column
+make review     # the person's work list, out/review.csv: one row per word left without a root
+                # and not yet answered, its places by position only, its candidate roots and why
+make hub        # go through that list on a page at http://127.0.0.1:4180/, one word at a time;
+                # each answer is saved to out/answers.csv the moment it is given
+make report     # out/table.csv (the draft plus your answers), then every check on it
 ```
+
+**Going through the list.** `make hub` serves a page on this computer only. Each word shows its
+places, the roots the analyser offers and why it was left; pick one, type another, or say the
+word has no root. An answer covers every place of the word, or only the places left ticked, so a
+word whose places are two different words can take two roots. Answers are kept per place in
+`out/answers.csv`, apart from the sheet, so `make review` can be rerun at any time: it leaves out
+what is answered. `LINKS=<file>` adds a link per place, from a JSON file mapping each place
+(`chapter:verse:word`) to the address of a reader that marks the word there.
 
 The analyser library is installed by hand into `.venv` (its full install pulls in machine
 learning packages it does not need here). `make setup` names `.venv` on purpose: without it,

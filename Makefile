@@ -37,10 +37,16 @@ draft: ## A first table in out/draft.csv: one root per word, the one every place
 	@mkdir -p out
 	@$(RUN) draft out/draft.csv $(DATA)
 
-report: ## Every check on out/draft.csv; counts on screen, flagged places in out/report.json
-	@$(RUN) check out/draft.csv $(DATA) --out out/report.json
+table: ## out/table.csv: the draft with your answers (out/answers.csv) written in
+	@$(RUN) table out/table.csv --draft out/draft.csv --answers out/answers.csv
 
-review: ## The person's work list in out/review.csv: each word left without a root, its places by position and its candidates; fill the root column
-	@$(RUN) review out/review.csv --table out/draft.csv $(DATA)
+report: table ## Every check on out/table.csv; counts on screen, flagged places in out/report.json
+	@$(RUN) check out/table.csv $(DATA) --out out/report.json
 
-.PHONY: setup draft report review
+review: ## The work list in out/review.csv: each word still without a root and not yet answered, its places by position and its candidates
+	@$(RUN) review out/review.csv --table out/draft.csv --answers out/answers.csv $(DATA)
+
+hub: ## Go through out/review.csv on a page at http://127.0.0.1:4180/, each answer saved to out/answers.csv (LINKS=<json> adds reader links)
+	@$(RUN) hub --review out/review.csv --answers out/answers.csv $(if $(LINKS),--links $(LINKS))
+
+.PHONY: setup draft table report review hub
